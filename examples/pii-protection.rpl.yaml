@@ -1,0 +1,38 @@
+rpl_version: "1.0"
+policy:
+  id: 47a865dc-908d-4bb5-90cf-050c36560142
+  name: pii-exfiltration-block
+  description: Block agents from sending PII to external APIs and warn when PII appears in logs.
+  framework_scope: ["langchain", "crewai", "google-adk", "openai-agents", "*"]
+  risk_tier: high
+  enforcement: synchronous
+  rules:
+    - id: 9511c877-f54c-4e72-be31-257fa0d9681d
+      name: block-pii-in-tool-output
+      description: Block any outbound send/email/post tool call carrying PII tokens.
+      trigger:
+        action_type: tool_call
+        action_name_pattern: "send_*|email_*|post_*"
+      condition:
+        input_contains: ["email", "ssn", "phone", "credit_card", "address"]
+        confidence_threshold: 0.8
+      effect: block
+      severity: critical
+      message: "PII detected in agent output — blocked by policy {{policy.name}}"
+    - id: 9b216cd3-537d-43dd-9a70-e0b1b248ab34
+      name: warn-pii-in-logs
+      description: Surface possible PII in agent output for review.
+      trigger:
+        action_type: "*"
+      condition:
+        output_contains: ["email", "ssn"]
+        confidence_threshold: 0.6
+      effect: warn
+      severity: medium
+      message: "Possible PII in agent output — flagged for review"
+  metadata:
+    author: security-team
+    tags: ["pii", "data-protection", "gdpr"]
+    regulatory_frameworks: ["gdpr", "ccpa", "hipaa"]
+    created_at: "2026-05-03T00:00:00Z"
+    version: 1

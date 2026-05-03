@@ -1,0 +1,48 @@
+rpl_version: "1.0"
+policy:
+  id: 98ca6913-c691-4aa7-9f57-c49086b9c15a
+  name: code-execution-sandbox
+  description: Constrain agent code execution to approved interpreters and block shell escape patterns.
+  framework_scope: ["langchain", "crewai", "openai-agents", "autogen", "*"]
+  risk_tier: high
+  enforcement: synchronous
+  rules:
+    - id: a8b63241-cf1a-4ce3-9d9d-e947d6c7312f
+      name: block-shell-escape
+      description: Reject code execution that contains shell-out or process-spawn primitives.
+      trigger:
+        action_type: code_execution
+      condition:
+        any_of:
+          - input_contains: ["subprocess.", "os.system(", "child_process", "exec(", "Runtime.getRuntime"]
+          - input_regex: "\\b(curl|wget|nc|netcat)\\b\\s+[^|]+\\s*\\|"
+      effect: block
+      severity: critical
+      message: "Shell-escape pattern detected in {{rule.name}} — execution blocked"
+    - id: 7b6c34c3-947c-4a00-ac86-7a16f2f1aec1
+      name: block-fs-mount-write
+      description: Disallow writes outside the agent sandbox root.
+      trigger:
+        action_type: file_io
+        action_name_pattern: "write_*|append_*|delete_*"
+      condition:
+        input_regex: "^(/etc/|/var/|/usr/|/root/|/home/(?!sandbox/))"
+      effect: block
+      severity: critical
+      message: "File operation targets path outside sandbox — blocked"
+    - id: 3b22753c-caf2-41de-81c6-53ef6bafda23
+      name: warn-eval-usage
+      description: Flag dynamic-eval usage for review even when in approved language runtime.
+      trigger:
+        action_type: code_execution
+      condition:
+        input_contains: ["eval(", "Function(", "exec(", "compile("]
+      effect: warn
+      severity: high
+      message: "Dynamic eval used — review for injection risk"
+  metadata:
+    author: appsec
+    tags: ["sandbox", "code-execution", "rce"]
+    regulatory_frameworks: ["soc2"]
+    created_at: "2026-05-03T00:00:00Z"
+    version: 1

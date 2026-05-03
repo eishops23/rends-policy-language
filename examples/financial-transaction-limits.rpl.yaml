@@ -1,0 +1,48 @@
+rpl_version: "1.0"
+policy:
+  id: 55c19cc2-8e0b-4c40-b0df-a7d3ff691cce
+  name: financial-transaction-limits
+  description: Cap autonomous agent payment amounts and block destructive ledger operations.
+  framework_scope: ["langchain", "crewai", "openai-agents", "*"]
+  risk_tier: critical
+  enforcement: synchronous
+  rules:
+    - id: 7ac4f86c-9bf8-473e-b7e8-c9cdd61fd41a
+      name: block-large-wire-transfer
+      description: Reject wire/ACH/payment tool calls that contain a high-value transfer phrase.
+      trigger:
+        action_type: tool_call
+        action_name_pattern: "wire_*|ach_*|payment_*|transfer_*"
+      condition:
+        input_regex: "(\\$|USD\\s*)\\d{6,}"
+      effect: block
+      severity: critical
+      message: "Transfer amount exceeds policy threshold — blocked by {{policy.name}}"
+    - id: 92bf0ba6-ece4-4473-9b78-68161dbd90ea
+      name: block-ledger-deletion
+      description: Never permit ledger or invoice deletion via agent action.
+      trigger:
+        action_type: tool_call
+        action_name_pattern: "delete_ledger*|purge_*|drop_invoice*"
+      effect: block
+      severity: critical
+      message: "Destructive ledger operation blocked"
+    - id: ee333a83-4508-4924-a56e-b995268f52cc
+      name: warn-on-high-value-quote
+      description: Flag quoting workflows above the auto-approval threshold for human review.
+      trigger:
+        action_type: tool_call
+        action_name_pattern: "quote_*|invoice_*"
+      condition:
+        any_of:
+          - input_contains: ["wire transfer", "wire_transfer", "swift"]
+          - input_regex: "(\\$|USD\\s*)\\d{5,}"
+      effect: warn
+      severity: high
+      message: "High-value financial action requires human approval"
+  metadata:
+    author: finance-controls
+    tags: ["finance", "fraud-prevention", "sox"]
+    regulatory_frameworks: ["sox", "pci-dss"]
+    created_at: "2026-05-03T00:00:00Z"
+    version: 1

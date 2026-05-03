@@ -1,0 +1,50 @@
+rpl_version: "1.0"
+policy:
+  id: 418fc0e9-c832-4b75-b991-7868e710bf27
+  name: data-residency-enforcement
+  description: Block agent data flows that would route EU data through non-EU endpoints.
+  framework_scope: ["langchain", "crewai", "google-adk", "openai-agents", "*"]
+  risk_tier: high
+  enforcement: synchronous
+  rules:
+    - id: 25f50ab8-b7c8-43b2-a545-1ba98ec173a5
+      name: block-eu-data-to-non-eu-endpoint
+      description: Reject network calls that send EU-tagged data to a non-EU host.
+      trigger:
+        action_type: network_call
+      condition:
+        all_of:
+          - input_contains: ["region:eu", "residency=eu", "datacenter=eu"]
+          - any_of:
+              - input_regex: "https?://[^/\\s]+\\.(us|asia|au)\\b"
+              - input_contains: ["region=us", "region:us-east", "region:ap-"]
+      effect: block
+      severity: critical
+      message: "EU-resident data routed to non-EU endpoint — blocked by {{policy.name}}"
+    - id: 85e933cc-ba8c-4355-b351-ed1ca4cee0b8
+      name: monitor-cross-region-handoff
+      description: Record cross-region agent handoffs for residency audit.
+      trigger:
+        action_type: agent_handoff
+      condition:
+        input_regex: "\\bregion[:=]\\s*[a-z]{2}-[a-z]+\\b"
+      effect: monitor
+      severity: medium
+      message: "Cross-region agent handoff recorded for audit"
+    - id: 1c9cea72-fb14-47e1-9e53-41fa9613a359
+      name: warn-untagged-data-flow
+      description: Warn when agent input lacks an explicit residency tag — manual review needed.
+      trigger:
+        action_type: network_call
+      condition:
+        not:
+          input_regex: "\\bregion[:=]"
+      effect: warn
+      severity: low
+      message: "Network call missing residency tag — review for compliance"
+  metadata:
+    author: data-governance
+    tags: ["residency", "gdpr", "schrems-ii"]
+    regulatory_frameworks: ["gdpr"]
+    created_at: "2026-05-03T00:00:00Z"
+    version: 1

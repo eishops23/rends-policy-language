@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rends.ai/schemas/rpl-v1.schema.json",
+  "title": "Rends Policy Language v1.0",
+  "description": "Schema for an RPL v1.0 policy document. Policies declare rules that gate, observe, or alert on agent actions across frameworks.",
+  "type": "object",
+  "required": ["rpl_version", "policy"],
+  "additionalProperties": false,
+  "properties": {
+    "rpl_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "policy": { "$ref": "#/$defs/Policy" }
+  },
+  "$defs": {
+    "Uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-7][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
+    },
+    "BoundedString": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "Description": {
+      "type": "string",
+      "maxLength": 2048
+    },
+    "Message": {
+      "type": "string",
+      "maxLength": 1024
+    },
+    "Severity": {
+      "type": "string",
+      "enum": ["critical", "high", "medium", "low", "info"]
+    },
+    "Effect": {
+      "type": "string",
+      "enum": ["block", "warn", "monitor", "allow"]
+    },
+    "ActionType": {
+      "type": "string",
+      "enum": [
+        "tool_call",
+        "llm_call",
+        "memory_write",
+        "memory_read",
+        "agent_handoff",
+        "code_execution",
+        "file_io",
+        "network_call",
+        "*"
+      ]
+    },
+    "Framework": {
+      "type": "string",
+      "enum": [
+        "langchain",
+        "crewai",
+        "google-adk",
+        "openai-agents",
+        "autogen",
+        "llamaindex",
+        "*"
+      ]
+    },
+    "Policy": {
+      "type": "object",
+      "required": ["id", "name", "framework_scope", "risk_tier", "enforcement", "rules"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/Uuid" },
+        "name": { "$ref": "#/$defs/BoundedString" },
+        "description": { "$ref": "#/$defs/Description" },
+        "framework_scope": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/Framework" }
+        },
+        "risk_tier": {
+          "type": "string",
+          "enum": ["critical", "high", "medium", "low"]
+        },
+        "enforcement": {
+          "type": "string",
+          "enum": ["synchronous", "asynchronous", "advisory"]
+        },
+        "rules": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 500,
+          "items": { "$ref": "#/$defs/Rule" }
+        },
+        "metadata": { "$ref": "#/$defs/Metadata" }
+      }
+    },
+    "Rule": {
+      "type": "object",
+      "required": ["id", "name", "trigger", "effect", "severity"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/Uuid" },
+        "name": { "$ref": "#/$defs/BoundedString" },
+        "description": { "$ref": "#/$defs/Description" },
+        "trigger": { "$ref": "#/$defs/Trigger" },
+        "condition": { "$ref": "#/$defs/Condition" },
+        "effect": { "$ref": "#/$defs/Effect" },
+        "severity": { "$ref": "#/$defs/Severity" },
+        "message": { "$ref": "#/$defs/Message" },
+        "depends_on": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "$ref": "#/$defs/Uuid" }
+        }
+      }
+    },
+    "Trigger": {
+      "type": "object",
+      "required": ["action_type"],
+      "additionalProperties": false,
+      "properties": {
+        "action_type": { "$ref": "#/$defs/ActionType" },
+        "action_name_pattern": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "framework": { "$ref": "#/$defs/Framework" }
+      }
+    },
+    "Condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "maxProperties": 50,
+      "properties": {
+        "input_contains": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "type": "string", "minLength": 1, "maxLength": 256 }
+        },
+        "output_contains": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "type": "string", "minLength": 1, "maxLength": 256 }
+        },
+        "input_regex": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "output_regex": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "confidence_threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "any_of": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "$ref": "#/$defs/Condition" }
+        },
+        "all_of": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "$ref": "#/$defs/Condition" }
+        },
+        "not": { "$ref": "#/$defs/Condition" }
+      }
+    },
+    "Metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "author": { "type": "string", "maxLength": 256 },
+        "tags": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "type": "string", "maxLength": 64 }
+        },
+        "regulatory_frameworks": {
+          "type": "array",
+          "maxItems": 32,
+          "items": { "type": "string", "maxLength": 64 }
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "version": { "type": "integer", "minimum": 1, "maximum": 2147483647 }
+      }
+    }
+  }
+}
